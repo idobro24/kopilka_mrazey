@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Мои записи</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<header class="mast">
+<p class="eyebrow">ЛИЧНЫЙ ДНЕВНИК · 01</p>
+<h1>Мои записи<span>.</span></h1>
+<p>Можно простить и всё равно помнить.</p>
+</header>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="gate" class="panel">
+<h2 id="gate-title">Открыть дневник</h2>
+<p id="gate-hint"></p>
+<form id="unlock-form" autocomplete="off">
+<label>Пароль <input id="password" type="password" required maxlength="256"></label>
+<label id="confirm-label" hidden>Повтори пароль <input id="confirm-password" type="password" maxlength="256"></label>
+<button id="unlock">Открыть</button>
+</form>
+</section>
+<div id="diary" hidden>
+<nav class="toolbar" aria-label="Дневник">
+<button id="new">＋ Новая запись</button>
+<button id="patterns" type="button" class="quiet" aria-expanded="false" aria-controls="summary">Что повторяется?</button>
+<button id="lock" type="button" class="quiet">Закрыть дневник</button>
+</nav>
+<section id="composer" class="panel" hidden>
+<h2>Новая запись</h2>
+<form id="entry-form" autocomplete="off">
+<div class="grid">
+<label>Кто <input name="person" maxlength="80" placeholder="Имя или псевдоним" required></label>
+<label>Когда <input type="date" name="date" required></label>
+</div>
+<label>Что произошло? <textarea name="story" maxlength="6000" required placeholder="Что человек сказал или сделал?"></textarea></label>
+<label>Что я почувствовала? <textarea name="feeling" maxlength="2000" rows="2"></textarea></label>
+<label>О чём я попросила? <textarea name="request" maxlength="2000" rows="2"></textarea></label>
+<label>Что произошло дальше? <textarea name="after" maxlength="2000" rows="2"></textarea></label>
+<label>Как это назвать для себя? <input name="tags" maxlength="180" placeholder="Например: просьба о паузе, обесценивание"></label>
+<label>Вернуться к записи <input type="date" name="due"><small>Необязательно. Дата видна только внутри дневника.</small></label>
+<div class="toolbar"><button>Сохранить</button><button id="cancel" type="button" class="quiet">Отмена</button></div>
+</form>
+</section>
+<section id="summary" class="panel" hidden></section>
+<section id="due" class="panel" hidden></section>
+<section class="records">
+<div class="records-head"><h2>Записи</h2><label>Фильтр по человеку <select id="person"></select></label></div>
+<div id="list"></div>
+</section>
+<div class="toolbar storage">
+<button id="export" type="button" class="quiet">Скачать зашифрованную копию</button>
+</div>
+</div>
+<div class="toolbar storage" id="restore-area">
+<details>
+<summary>Восстановить из копии</summary>
+<form id="restore-form" autocomplete="off">
+<label>Зашифрованная копия <input type="file" id="backup" accept=".json,application/json" required></label>
+<label>Пароль копии <input type="password" id="backup-password" maxlength="256" required autocomplete="off"></label>
+<button type="submit">Восстановить</button>
+</form>
+</details>
+</div>
+<footer>Без аккаунта, аналитики и ИИ. Записи хранятся в этом браузере.</footer>
+</main>
+</body>
+</html>
