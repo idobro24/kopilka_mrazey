@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="referrer" content="same-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'self'">
 <title>Мои записи</title>
 <link rel="stylesheet" href="styles.css">
 <script defer src="app.js"></script>
@@ -30,6 +30,7 @@
 <nav class="toolbar" aria-label="Дневник">
 <button id="new">＋ Новая запись</button>
 <button id="patterns" type="button" class="quiet" aria-expanded="false" aria-controls="summary">Что повторяется?</button>
+<button id="analysis-toggle" type="button" class="quiet" aria-expanded="false" aria-controls="analysis">ИИ-анализ</button>
 <button id="lock" type="button" class="quiet">Закрыть дневник</button>
 </nav>
 <section id="composer" class="panel" hidden>
@@ -47,6 +48,26 @@
 <label>Вернуться к записи <input type="date" name="due"><small>Необязательно. Дата видна только внутри дневника.</small></label>
 <div class="toolbar"><button>Сохранить</button><button id="cancel" type="button" class="quiet">Отмена</button></div>
 </form>
+</section>
+<section id="analysis" class="panel" hidden>
+<h2>ИИ-анализ</h2>
+<p>Выбери до пяти эпизодов. В анализ попадёт только текст, который ты проверишь на следующем шаге.</p>
+<form id="analysis-pick">
+<div id="analysis-choices"></div>
+<button type="submit">Подготовить текст</button>
+</form>
+<form id="analysis-send" hidden>
+<label>Что получит ИИ <textarea id="analysis-text" rows="9" maxlength="16000" required></textarea></label>
+<small>Имена из поля «Кто» не подставляются, но могут остаться внутри записи. Удали имена, контакты и детали, по которым можно узнать людей. Получатель: OpenAI API. Ответ может ошибаться.</small>
+<label class="check"><input id="analysis-consent" type="checkbox" required> Разрешаю отправить только текст из поля выше</label>
+<button id="analysis-submit" type="submit">Отправить на анализ</button>
+</form>
+<p id="analysis-status" role="status" aria-live="polite"></p>
+<section id="analysis-result" hidden>
+<h3>Что заметил ИИ</h3>
+<div id="analysis-output" class="copy"></div>
+<p class="meta">Ответ не сохраняется. Это взгляд на выбранные записи, а не диагноз или решение за тебя.</p>
+</section>
 </section>
 <section id="summary" class="panel" hidden></section>
 <section id="due" class="panel" hidden></section>
@@ -68,7 +89,7 @@
 </form>
 </details>
 </div>
-<footer>Без аккаунта, аналитики и ИИ. Записи хранятся в этом браузере.</footer>
+<footer>Дневник хранится в этом браузере. Отправка в ИИ только после твоего подтверждения.</footer>
 </main>
 </body>
 </html>
