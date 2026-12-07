@@ -38,3 +38,8 @@ details form{margin-top:.75rem}
 .storage,footer{margin-top:1.2rem}
 footer{font-size:.86rem}
 @media(max-width:460px){.grid{grid-template-columns:1fr;gap:.65rem}.toolbar button{max-width:100%}}
+
+.check{display:flex;align-items:baseline;gap:.55rem;font-weight:500}
+.check input{width:auto;flex:none}
+#analysis-choices{display:grid;gap:.4rem}
+#analysis-status:not(:empty){margin-top:.8rem}
