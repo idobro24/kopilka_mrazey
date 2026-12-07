@@ -122,6 +122,7 @@ function gateView() {
 }
 
 function lock(message = 'Дневник закрыт.') {
+  clearAnalysis();
   aes = null; notes = null; salt = null; savedRaw = null;
   clearTimeout(timer);
   $('entry-form').reset();
@@ -315,11 +316,70 @@ function renderSummary(visible) {
   host.append(node('p','Вопрос для себя: что человек сделал иначе в следующий раз?'));
 }
 
+const PRESET_TAGS = Object.freeze([
+  'Не услышали просьбу', 'Обесценивание', 'Оскорбление',
+  'Давление', 'Нарушение договорённости', 'Пауза',
+  'Извинение', 'Что-то изменилось'
+]);
+const selectedTags = new Set();
+
+function mergeTags(selected, custom) {
+  const tags = new Map();
+  for (const raw of [...selected, ...custom.split(',')]) {
+    const tag = raw.trim(), key = norm(tag);
+    if (key && !tags.has(key)) tags.set(key, tag);
+  }
+  return [...tags.values()];
+}
+
+function setupTagPicker() {
+  const form = $('entry-form');
+  const input = form.elements.namedItem('tags');
+  const label = input.parentElement;
+  const group = node('div');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', 'tag-picker-title');
+
+  const title = node('strong', 'Как это назвать для тебя?');
+  title.id = 'tag-picker-title';
+  const hint = node('p', 'Выбери одну или несколько меток либо пропусти этот шаг.', 'meta');
+  const choices = node('div', undefined, 'toolbar');
+  const switches = new Map();
+  function update() {
+    for (const [tag, el] of switches) {
+      const on = selectedTags.has(tag);
+      el.setAttribute('aria-pressed', String(on));
+      el.classList.toggle('quiet', !on);
+    }
+  }
+  for (const tag of PRESET_TAGS) {
+    const el = button(tag, () => {
+      if (selectedTags.has(tag)) selectedTags.delete(tag);
+      else selectedTags.add(tag);
+      update();
+    });
+    switches.set(tag, el);
+    choices.append(el);
+  }
+  label.firstChild.textContent = 'Свои метки';
+  input.placeholder = 'Можно несколько, через запятую';
+  label.before(group);
+  group.append(title, hint, choices, label);
+  form.addEventListener('reset', () => {
+    selectedTags.clear();
+    update();
+  });
+  update();
+}
+
+setupTagPicker();
+
+
 $('entry-form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = new FormData(ev.currentTarget), person = trim(f,'person'), story = trim(f,'story');
   if (!person || !story) return status('Заполни «Кто» и «Что произошло».', true);
-  const tags = [...new Map(trim(f,'tags').split(',').map(x => x.trim()).filter(Boolean).map(x=>[norm(x),x])).values()];
+  const tags = mergeTags(selectedTags, trim(f, 'tags'));
   const n = { id: 'entry-' + crypto.randomUUID(), person, story, date: trim(f,'date'), feeling: trim(f,'feeling'),
     request: trim(f,'request'), after: trim(f,'after'), due: trim(f,'due'), tags, follow: [] };
   if (await persist([n, ...notes])) {
@@ -333,7 +393,7 @@ $('new').onclick = () => {
   $('entry-form').elements.namedItem('person').focus();
 };
 $('cancel').onclick = () => { $('entry-form').reset(); $('composer').hidden = true; $('new').focus(); };
-$('person').onchange = render;
+$('person').onchange = () => { clearAnalysis(); render(); };
 $('patterns').onclick = () => {
   $('summary').hidden = !$('summary').hidden;
   $('patterns').setAttribute('aria-expanded', String(!$('summary').hidden));
@@ -364,6 +424,116 @@ $('restore-form').onsubmit = async ev => {
     status('Копия не восстановлена. Проверь формат файла и пароль.', true);
   } finally {
     $('backup-password').value = ''; busy = false;
+  }
+};
+
+let analysisAbort = null;
+const analysisMsg = text => { $('analysis-status').textContent = text; };
+
+function clearAnalysis() {
+  analysisAbort?.abort();
+  analysisAbort = null;
+  $('analysis').hidden = true;
+  $('analysis-toggle').setAttribute('aria-expanded', 'false');
+  $('analysis-choices').replaceChildren();
+  $('analysis-pick').hidden = false;
+  $('analysis-send').reset();
+  $('analysis-send').hidden = true;
+  $('analysis-output').textContent = '';
+  $('analysis-result').hidden = true;
+  $('analysis-submit').disabled = false;
+  analysisMsg('');
+}
+
+function makeAnalysisDraft(entries) {
+  return entries.map((n,i) => {
+    const fields = [
+      ['Что произошло', n.story], ['Что я почувствовала', n.feeling],
+      ['О чём попросила', n.request], ['Что было дальше', n.after],
+      ['Мои метки', n.tags.join(', ')]
+    ];
+    const details = fields.filter(([,v]) => v).map(([key,v]) => key + ': ' + v);
+    const follow = n.follow.map((f,j) => [
+      'Последующий взгляд ' + (j+1),
+      f.impact ? 'Задевает: ' + f.impact + ' из 5' : '',
+      f.change ? 'Что изменилось: ' + f.change : '',
+      f.revision ? 'Что думаю сейчас: ' + f.revision : ''
+    ].filter(Boolean).join('\n'));
+    return ['Эпизод ' + (i+1), ...details, ...follow].join('\n');
+  }).join('\n\n');
+}
+
+$('analysis-toggle').onclick = () => {
+  if (!$('analysis').hidden) { clearAnalysis(); return; }
+  const chosenPerson = $('person').value;
+  const visible = notes.filter(n => !chosenPerson || norm(n.person) === chosenPerson);
+  const host = $('analysis-choices');
+  for (const n of visible) {
+    const label = node('label', undefined, 'check');
+    const box = node('input'); box.type = 'checkbox'; box.name = 'episode'; box.value = n.id;
+    const sample = n.story.replace(/\s+/g, ' ').slice(0, 80);
+    label.append(box, node('span', n.person + ' · ' + ruDate(n.date) + ' · ' + sample));
+    host.append(label);
+  }
+  if (!visible.length) host.append(node('p','Сначала нужна хотя бы одна запись.'));
+  $('analysis').hidden = false;
+  $('analysis-toggle').setAttribute('aria-expanded','true');
+};
+
+$('analysis-pick').onsubmit = ev => {
+  ev.preventDefault();
+  const ids = new Set(new FormData(ev.currentTarget).getAll('episode'));
+  if (ids.size < 1 || ids.size > 5) return analysisMsg('Выбери от одного до пяти эпизодов.');
+  analysisAbort?.abort(); analysisAbort = null;
+  $('analysis-submit').disabled = false;
+  $('analysis-output').textContent = ''; $('analysis-result').hidden = true;
+  $('analysis-send').reset();
+  $('analysis-text').value = makeAnalysisDraft(notes.filter(n => ids.has(n.id)));
+  $('analysis-send').hidden = false;
+  const tooLong = $('analysis-text').value.length > 16000;
+  analysisMsg(tooLong ? 'Текст слишком длинный. Сократи его до 16 000 символов.' : 'Проверь текст. Пока ничего не отправлено.');
+  $('analysis-text').focus();
+};
+$('analysis-choices').onchange = () => {
+  analysisAbort?.abort(); analysisAbort = null;
+  $('analysis-submit').disabled = false;
+  $('analysis-send').reset(); $('analysis-send').hidden = true;
+  $('analysis-output').textContent = ''; $('analysis-result').hidden = true;
+  analysisMsg('');
+};
+$('analysis-text').oninput = () => { $('analysis-consent').checked = false; };
+$('analysis-send').onsubmit = async ev => {
+  ev.preventDefault();
+  if (!aes || analysisAbort || !$('analysis-consent').checked) return;
+  const text = $('analysis-text').value;
+  if (!text.trim() || text.length > 16000) return analysisMsg('Нужен непустой текст до 16 000 символов.');
+  const ctrl = new AbortController();
+  analysisAbort = ctrl;
+  $('analysis-submit').disabled = true;
+  $('analysis-consent').checked = false;
+  $('analysis-output').textContent = ''; $('analysis-result').hidden = true;
+  analysisMsg('Анализирую выбранный текст…');
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST', referrerPolicy: 'same-origin', headers: {'Content-Type': 'application/json'}, signal: ctrl.signal,
+      body: JSON.stringify({ text })
+    });
+    const data = await response.json().catch(() => null);
+    if (analysisAbort !== ctrl || !aes) return;
+    if (!response.ok || typeof data?.answer !== 'string') {
+      analysisMsg(data?.error || 'ИИ не подключён к этой версии сайта. Дневник по-прежнему доступен.');
+      return;
+    }
+    $('analysis-output').textContent = data.answer;
+    $('analysis-result').hidden = false;
+    analysisMsg('');
+  } catch {
+    if (analysisAbort === ctrl) analysisMsg('Не удалось получить анализ. Проверь подключение к серверу.');
+  } finally {
+    if (analysisAbort === ctrl) {
+      analysisAbort = null;
+      $('analysis-submit').disabled = false;
+    }
   }
 };
 
